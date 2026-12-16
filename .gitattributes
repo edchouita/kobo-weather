@@ -1,0 +1,4 @@
+# Kobo 上的腳本必須是 LF 換行，避免在 Windows 下載後變成 CRLF 而無法執行
+*.sh text eol=lf
+kobo/.adds/nm/* text eol=lf
+*.png binary

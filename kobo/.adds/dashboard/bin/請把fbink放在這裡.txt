@@ -1,0 +1,6 @@
+請把 FBInk 的兩個檔案放在這個資料夾：
+
+  fbink
+  libfbink.so.1
+
+取得方式請看儲存庫 README 的「步驟三：安裝 FBInk」。
