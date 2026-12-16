@@ -16,3 +16,8 @@ get("cwa_W-C0033-001.json", "https://opendata.cwa.gov.tw/api/v1/rest/datastore/W
 get("cwa_W-C0034-005.json", "https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0034-005?" + urllib.parse.urlencode({"Authorization": key, "format": "JSON"}))
 get("moenv_aqi_nokey.json", "https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&limit=3")
 get("om_air.json", "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=25.0263&longitude=121.5434&current=us_aqi,pm2_5&hourly=us_aqi&timezone=Asia%2FTaipei&forecast_days=2")
+d = json.load(open(os.path.join(out, "dgpa_dataset.json")))
+for res in d["result"]["distribution"]:
+    desc = res.get("resourceDescription", "")
+    if desc.startswith(("115年", "116年")) and "Google" not in desc:
+        get(desc[:4] + ".csv", res["resourceDownloadUrl"])
