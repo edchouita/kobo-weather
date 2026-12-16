@@ -32,6 +32,12 @@ jobs:
       - name: 產生畫面
         run: python main.py out
 
+      - name: 暫時：抓取中央氣象署原始資料
+        continue-on-error: true
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: python cwa_probe.py out
+
       - name: 發布到 output 分支（每次覆蓋，不累積歷史）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
