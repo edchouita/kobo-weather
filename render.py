@@ -7,7 +7,11 @@ FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-%s.ttc"  # Debian/Ubuntu: fon
 _fc = {}
 def font(weight, size):
     k = (weight, size)
-    if k not in _fc: _fc[k] = ImageFont.truetype(FONT % weight, size, index=3)
+    if k not in _fc:
+        try:
+            _fc[k] = ImageFont.truetype(FONT % weight, size, index=3)
+        except OSError:   # 部分系統沒有 Medium 字重，改用粗體
+            _fc[k] = ImageFont.truetype(FONT % "Bold", size, index=3)
     return _fc[k]
 
 # ---------------- 天氣圖示 ----------------
