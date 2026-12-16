@@ -217,3 +217,9 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 - [NickelMenu](https://github.com/pgaskin/NickelMenu)：Kobo 主選單擴充工具
 - [FBInk](https://github.com/NiLuJe/FBInk)：電子紙顯示工具（GPL-3.0，請自行向原作者下載）
 - 中文字型：[Noto Sans CJK](https://github.com/notofonts/noto-cjk)（SIL Open Font License）
+
+## 授權
+
+本專案的程式碼以 [MIT 授權](LICENSE) 釋出：可以自由使用、修改、散布（包括商業用途），只需保留原始的版權與授權聲明。本專案不提供任何保證。
+
+MIT 授權只涵蓋本專案自己的程式碼。天氣資料、NickelMenu、FBInk 與字型依各自的授權條款使用，請見上方「資料來源與致謝」。
