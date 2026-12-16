@@ -6,7 +6,8 @@ import sys, os, json, datetime as dt, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 from render import render, clock_layout, clock_digits, W
 from build_data import build
-import cwa
+import cwa, extras
+from render import uv_level
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 時鐘位置必須與 Kobo 的 config.sh 一致（CLOCK_X=1177 CLOCK_Y=20 DIGIT_W=44 COLON_W=27 DIGIT_H=96）
@@ -56,6 +57,54 @@ def load_cwa(cfg):
         return None
     return cwa.fetch(c["county"], c["town"], key)
 
+def add_extras(cfg, data, now):
+    """今日天氣卡：節氣、國定假日標籤，以及依優先順序排列的警告標籤"""
+    t = data["today"]
+    target = now.date() + dt.timedelta(days=1 if now.hour >= 22 else 0)
+    a = {"rain_pop": 50, "uv": 6, "aqi": 151, "cwa_hazards": ["颱風", "豪雨"]}
+    a.update(cfg.get("alerts", {}))
+    tags, alerts = [], []
+    # 節氣
+    try:
+        term = extras.solar_term(target)
+        if term: tags.append(term)
+    except Exception as e:
+        print("節氣計算失敗：", e)
+    # 國定假日（行政院人事行政總處辦公日曆表）
+    try:
+        name = extras.holiday_name(target)
+        if name:
+            tags.append(name.split("/")[-1])
+    except Exception as e:
+        print("辦公日曆表取得失敗：", type(e).__name__, str(e)[:150])
+    # 1. 天氣警特報（中央氣象署）：颱風警報、豪雨特報等
+    key = os.environ.get("CWA_API_KEY", "").strip()
+    county = (cfg.get("cwa") or {}).get("county")
+    if key and county and a["cwa_hazards"]:
+        try:
+            alerts += extras.cwa_hazards(county, key, a["cwa_hazards"])
+        except Exception as e:
+            print("天氣警特報取得失敗：", type(e).__name__, str(e)[:150])
+    # 2. 空氣品質：有環境部授權碼用環境部測站，否則用 Open-Meteo 預報
+    try:
+        mk = os.environ.get("MOENV_API_KEY", "").strip()
+        if mk:
+            aqi, src = extras.aqi_moenv(cfg["latitude"], cfg["longitude"], mk)
+        else:
+            aqi, src = extras.aqi_openmeteo(cfg["latitude"], cfg["longitude"], now)
+        print(f"空氣品質 AQI {aqi}（{src}）")
+        data["aqi"] = {"value": aqi, "source": src}
+        if aqi >= a["aqi"]:
+            alerts.append(extras.aqi_level(aqi) or "空品不佳")
+    except Exception as e:
+        print("空氣品質取得失敗：", type(e).__name__, str(e)[:150])
+    # 3. 降雨　4. 紫外線
+    if t["pop"] >= a["rain_pop"]:
+        alerts.append("☂ 攜帶雨具")
+    if t.get("uv", 0) >= a["uv"]:
+        alerts.append("☀ 紫外線" + uv_level(t["uv"]))
+    t["tags"], t["alerts"] = tags, alerts
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "out"
     os.makedirs(out, exist_ok=True)
@@ -86,6 +135,7 @@ def main():
         print("中央氣象署資料取得失敗，改用 Open-Meteo：", type(e).__name__, str(e)[:200])
         data["footer_left"] = "資料來源：Open-Meteo（氣象署資料暫時無法取得）"
     json.dump(new_cache, open(os.path.join(out, "cwa_cache.json"), "w"), ensure_ascii=False)
+    add_extras(cfg, data, now)
     clk = clock_layout(**CLOCK)
     # 固定成 Kobo 端使用的數值，避免不同版本字型的寬度差異讓位置跑掉
     clk.update(x=1177, y=20, dw=44, cw=27, h=96)

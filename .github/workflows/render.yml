@@ -25,20 +25,15 @@ jobs:
 
       - name: 安裝套件與中文字型
         run: |
-          pip install -q pillow
+          pip install -q pillow ephem
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk
 
       - name: 產生畫面
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}   # 中央氣象署授權碼（沒有設定時改用 Open-Meteo）
+          MOENV_API_KEY: ${{ secrets.MOENV_API_KEY }}   # 環境部授權碼（選用；沒有設定時空氣品質改用 Open-Meteo）
         run: python main.py out
-
-      - name: 暫時：檢查新資料來源
-        continue-on-error: true
-        env:
-          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
-        run: python probe.py out
 
 
       - name: 發布到 output 分支（每次覆蓋，不累積歷史）

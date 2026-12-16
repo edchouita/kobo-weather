@@ -54,9 +54,7 @@ def catmull(pts, steps=12):
             out.append(tuple(0.5*((2*p1[j]) + (-p0[j]+p2[j])*t + (2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2 + (-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3) for j in (0, 1)))
     out.append(pts[-1]); return out
 
-# ---------------- 警告門檻 ----------------
-RAIN_ALERT = 50      # 降雨機率 >= 50% 顯示「攜帶雨具」
-UV_ALERT = 6         # 紫外線指數 >= 6（高量級）顯示紫外線警告
+# ---------------- 紫外線等級 ----------------
 def uv_level(uv):
     return "低量" if uv < 3 else "中量" if uv < 6 else "高量" if uv < 8 else "過量" if uv < 11 else "危險"
 
@@ -77,7 +75,25 @@ def render(data, clock):
     d.rounded_rectangle([cx0, cy0, cx1, cy1], radius=22, outline=0, width=3)
     t = data["today"]
     ICONS[t["icon"]](d, cx0+130, cy0+135, 2.1, 7)
-    text(d, (cx0+262, cy0+22), t["label"] + "・" + t["desc"], font("Medium", 40))
+    # 右上角：節氣、國定假日（外框標籤）
+    ft = font("Bold", 28)
+    tx = cx1 - 24
+    for tag in reversed(t.get("tags", [])):
+        tw = ft.getlength(tag) + 36
+        d.rounded_rectangle([tx - tw, cy0+22, tx, cy0+68], radius=23, outline=0, width=3, fill=255)
+        text(d, (tx - tw/2, cy0+45), tag, ft, anchor="mm")
+        tx -= tw + 10
+    # 天氣描述：太長時縮小字級，避免壓到右上角標籤
+    title = t["label"] + "・" + t["desc"]
+    room = tx - 16 - (cx0+262)
+    fsz = 40
+    while fsz > 28 and font("Medium", fsz).getlength(title) > room:
+        fsz -= 2
+    if font("Medium", fsz).getlength(title) > room:      # 還是太長：先拿掉「今天・」
+        title = t["desc"]
+    while len(title) > 4 and font("Medium", fsz).getlength(title) > room:
+        title = title[:-2] + "…"
+    text(d, (cx0+262, cy0+22 + (40 - fsz)//2), title, font("Medium", fsz))
     text(d, (cx0+255, cy0+62), f'{t["lo"]}°–{t["hi"]}°C', font("Bold", 108))
     text(d, (cx0+264, cy0+195), f'體感 {t["feel_lo"]}°–{t["feel_hi"]}°C　紫外線 {t["uv"]}（{uv_level(t["uv"])}）', font("Regular", 32), fill=70)
     d.line([cx0+30, cy0+248, cx1-30, cy0+248], fill=190, width=2)
@@ -87,16 +103,26 @@ def render(data, clock):
     d.polygon([(drop_x-12, drop_y+6), (drop_x, drop_y-18), (drop_x+12, drop_y+6)], fill=0)
     text(d, (cx0+95, cy0+270), "最高降雨機率", font("Regular", 28), fill=70)
     text(d, (cx0+290, cy0+256), f'{t["pop"]}%', font("Bold", 46))
-    pills = []
-    if t["pop"] >= RAIN_ALERT: pills.append("☂ 攜帶雨具")
-    if t["uv"] >= UV_ALERT: pills.append("☀ 紫外線" + uv_level(t["uv"]))
+    # 警告標籤（黑底）：依優先順序排列，放不下時先縮小字級，再捨棄優先順序最低的
+    alerts = list(t.get("alerts", []))
+    room = (cx1 - 30) - (cx0 + 290 + font("Bold", 46).getlength(f'{t["pop"]}%') + 30)
+    def widths(fs, labels):
+        return [font("Bold", fs).getlength(lb) + (fs + 16) for lb in labels]
+    pick_fs = 32
+    while alerts:
+        for fs in (32, 30, 28, 26):
+            ws = widths(fs, alerts)
+            if sum(ws) + 12 * (len(ws) - 1) <= room:
+                pick_fs = fs; break
+        else:
+            alerts.pop(); continue
+        break
     px1 = cx1 - 30
-    for label in reversed(pills):
-        pw = font("Bold", 32).getlength(label) + 56
+    for label, pw in zip(reversed(alerts), reversed(widths(pick_fs, alerts))):
         px0 = px1 - pw
         d.rounded_rectangle([px0, cy0+262, px1, cy0+316], radius=27, fill=0)
-        text(d, ((px0+px1)/2, cy0+289), label, font("Bold", 32), fill=255, anchor="mm")
-        px1 = px0 - 16
+        text(d, ((px0+px1)/2, cy0+289), label, font("Bold", pick_fs), fill=255, anchor="mm")
+        px1 = px0 - 12
 
     # ===== 溫度曲線 =====
     gx0, gx1 = M+20, 960-20
