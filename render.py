@@ -1,0 +1,182 @@
+"""Kobo 橫式資訊顯示器：畫面產生器（之後直接搬到 Pi 使用）"""
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1430, 1080
+FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-%s.ttc"  # Debian/Ubuntu: fonts-noto-cjk
+_fc = {}
+def font(weight, size):
+    k = (weight, size)
+    if k not in _fc: _fc[k] = ImageFont.truetype(FONT % weight, size, index=3)
+    return _fc[k]
+
+# ---------------- 天氣圖示 ----------------
+def ic_sun(d, cx, cy, s, w):
+    r = 22*s
+    d.ellipse([cx-r, cy-r, cx+r, cy+r], outline=0, width=w)
+    for k in range(8):
+        a = k*math.pi/4
+        d.line([cx+math.cos(a)*r*1.4, cy+math.sin(a)*r*1.4, cx+math.cos(a)*r*1.9, cy+math.sin(a)*r*1.9], fill=0, width=w)
+def ic_cloud(d, cx, cy, s, w, fill=255):
+    for (x, y, r) in [(-22, 6, 20), (0, -8, 26), (22, 6, 20)]:
+        x, y, r = x*s, y*s, r*s
+        d.ellipse([cx+x-r, cy+y-r, cx+x+r, cy+y+r], fill=fill, outline=0, width=w)
+    d.rectangle([cx-22*s, cy+4*s, cx+22*s, cy+26*s-w/2], fill=fill)
+    d.line([cx-22*s, cy+26*s, cx+22*s, cy+26*s], fill=0, width=w)
+def ic_rain(d, cx, cy, s, w):
+    ic_cloud(d, cx, cy-10*s, s, w)
+    for x in (-16, 0, 16):
+        d.line([cx+x*s, cy+26*s, cx+(x-7)*s, cy+44*s], fill=0, width=w)
+def ic_partly(d, cx, cy, s, w):
+    ic_sun(d, cx+14*s, cy-12*s, 0.75*s, w); ic_cloud(d, cx-4*s, cy+8*s, s, w)
+def ic_moon(d, cx, cy, s, w):
+    r = 22*s
+    d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=0)
+    d.ellipse([cx-r+12*s, cy-r-8*s, cx+r+12*s, cy+r-8*s], fill=255)
+ICONS = {"sun": ic_sun, "cloud": ic_cloud, "rain": ic_rain, "partly": ic_partly, "moon": ic_moon}
+
+# ---------------- 小工具 ----------------
+def text(d, xy, s, f, fill=0, anchor="la"): d.text(xy, s, font=f, fill=fill, anchor=anchor)
+def dashed_v(d, x, y0, y1, dash=10, gap=8, fill=0, width=2):
+    y = y0
+    while y < y1:
+        d.line([x, y, x, min(y+dash, y1)], fill=fill, width=width); y += dash+gap
+def catmull(pts, steps=12):
+    out = []
+    for i in range(len(pts)-1):
+        p0 = pts[max(i-1, 0)]; p1 = pts[i]; p2 = pts[i+1]; p3 = pts[min(i+2, len(pts)-1)]
+        for k in range(steps):
+            t = k/steps; t2 = t*t; t3 = t2*t
+            out.append(tuple(0.5*((2*p1[j]) + (-p0[j]+p2[j])*t + (2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2 + (-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3) for j in (0, 1)))
+    out.append(pts[-1]); return out
+
+# ---------------- 警告門檻 ----------------
+RAIN_ALERT = 50      # 降雨機率 >= 50% 顯示「攜帶雨具」
+UV_ALERT = 6         # 紫外線指數 >= 6（高量級）顯示紫外線警告
+def uv_level(uv):
+    return "低量" if uv < 3 else "中量" if uv < 6 else "高量" if uv < 8 else "過量" if uv < 11 else "危險"
+
+# ---------------- 主畫面 ----------------
+def render(data, clock):
+    """data: 天氣資料；clock: 時鐘數字格資訊（由 Kobo 畫時鐘，這裡只留位置）"""
+    im = Image.new("L", (W, H), 255); d = ImageDraw.Draw(im)
+    M = 40
+
+    # ===== 標題列：地點（左）、日期＋時鐘（右）=====
+    text(d, (M+10, 22), data["location"], font("Bold", 64))
+    fdate = font("Bold", clock["font"])
+    text(d, (clock["x"] - 36, clock["y"] + clock["base_y"]), data["date"], fdate, anchor="ra")
+    d.line([M, 128, W-M, 128], fill=0, width=3)
+
+    # ===== 今日天氣卡 =====
+    cx0, cy0, cx1, cy1 = M, 150, 960, 478
+    d.rounded_rectangle([cx0, cy0, cx1, cy1], radius=22, outline=0, width=3)
+    t = data["today"]
+    ICONS[t["icon"]](d, cx0+130, cy0+135, 2.1, 7)
+    text(d, (cx0+262, cy0+22), t["label"] + "・" + t["desc"], font("Medium", 40))
+    text(d, (cx0+255, cy0+62), f'{t["lo"]}°–{t["hi"]}°C', font("Bold", 108))
+    text(d, (cx0+264, cy0+195), f'體感 {t["feel_lo"]}°–{t["feel_hi"]}°C　紫外線 {t["uv"]}（{uv_level(t["uv"])}）', font("Regular", 32), fill=70)
+    d.line([cx0+30, cy0+248, cx1-30, cy0+248], fill=190, width=2)
+    # 降雨機率
+    drop_x, drop_y = cx0+60, cy0+282
+    d.ellipse([drop_x-14, drop_y-2, drop_x+14, drop_y+26], fill=0)
+    d.polygon([(drop_x-12, drop_y+6), (drop_x, drop_y-18), (drop_x+12, drop_y+6)], fill=0)
+    text(d, (cx0+95, cy0+270), "最高降雨機率", font("Regular", 28), fill=70)
+    text(d, (cx0+290, cy0+256), f'{t["pop"]}%', font("Bold", 46))
+    pills = []
+    if t["pop"] >= RAIN_ALERT: pills.append("☂ 攜帶雨具")
+    if t["uv"] >= UV_ALERT: pills.append("☀ 紫外線" + uv_level(t["uv"]))
+    px1 = cx1 - 30
+    for label in reversed(pills):
+        pw = font("Bold", 32).getlength(label) + 56
+        px0 = px1 - pw
+        d.rounded_rectangle([px0, cy0+262, px1, cy0+316], radius=27, fill=0)
+        text(d, ((px0+px1)/2, cy0+289), label, font("Bold", 32), fill=255, anchor="mm")
+        px1 = px0 - 16
+
+    # ===== 溫度曲線 =====
+    gx0, gx1 = M+20, 960-20
+    hours = data["hourly"]                   # [(hour, temp, pop)]，06~24
+    h0, h1 = hours[0][0], hours[-1][0]
+    temps = [x[1] for x in hours]
+    tmin, tmax = min(temps), max(temps)
+    span = max(tmax - tmin, 6)             # 溫差小時不要把小波動放大
+    top_y, bot_y = 640, 785                  # 曲線上下界
+    # 橫軸：四個時段等寬，前後（06–08、22–24）各留一小段
+    seg_b = [h0] + [x[1] for x in data["segments"]] + [data["segments"][-1][2], h1]
+    edge = 70
+    seg_w = (gx1 - gx0 - 2*edge) / len(data["segments"])
+    xs = [gx0] + [gx0 + edge + i*seg_w for i in range(len(data["segments"]) + 1)] + [gx1]
+    def X(h):
+        for i in range(len(seg_b) - 1):
+            if seg_b[i] <= h <= seg_b[i+1]:
+                return xs[i] + (h - seg_b[i]) / (seg_b[i+1] - seg_b[i]) * (xs[i+1] - xs[i])
+        return gx1
+    def Y(tp): return bot_y - (tp - (tmin - (span - (tmax-tmin))/2))/span*(bot_y-top_y)
+    seg = data["segments"]                   # [(名稱, 起, 迄, icon)]
+    # 分段虛線＋標題
+    bounds = sorted({s[1] for s in seg} | {s[2] for s in seg})
+    for b in bounds: dashed_v(d, X(b), 505, 1022, fill=120)
+    for name, a, b, icn in seg:
+        mx = (X(a)+X(b))/2
+        text(d, (mx, 505), name, font("Bold", 42), anchor="ma")
+        text(d, (mx, 560), f"{a:02d}–{b:02d}", font("Medium", 30), fill=60, anchor="ma")
+    # 曲線
+    # 先在「時間」上做平滑插值，再換算到畫面座標，時段寬度不同也不會出現折角
+    sm = catmull([(h, tp) for h, tp, _ in hours], steps=12)
+    d.line([(X(h), Y(tp)) for h, tp in sm], fill=0, width=6, joint="curve")
+    # 分段數值
+    tmap = {h: tp for h, tp, _ in hours}
+    # 溫度字級：讓最窄的時段也放得下，所有時段用同一個字級
+    fs = 42
+    labels = [f"{round(tmap[a])}°/{round(tmap[b])}°" for _, a, b, _ in seg]
+    while fs > 30 and any(font("Bold", fs).getlength(lb) > X(b)-X(a)-30 for lb, (_, a, b, _) in zip(labels, seg)):
+        fs -= 1
+    for name, a, b, icn in seg:
+        mx = (X(a)+X(b))/2
+        for hh in (a, b):
+            x, y = X(hh), Y(tmap[hh]); d.ellipse([x-8, y-8, x+8, y+8], fill=0)
+        pop = max(p for h, _, p in hours if a <= h <= b)
+        ICONS[icn](d, int(mx), 848, 1.1, 5)
+        text(d, (mx, 928), f"{round(tmap[a])}°/{round(tmap[b])}°", font("Bold", fs), anchor="ma")
+        text(d, (mx, 982), f"☂{pop}%", font("Medium", 36), fill=40, anchor="ma")
+    # 時間刻度
+
+    # ===== 一週預測（右側小卡）=====
+    rx0, rx1 = 990, W-M
+    week = data["week"]
+    y0, gap = 150, 14
+    ch = (1035 - y0 - gap*(len(week)-1)) / len(week)
+    for i, (dn, md, icn, lo, hi, pop) in enumerate(week):
+        y = y0 + i*(ch+gap)
+        d.rounded_rectangle([rx0, y, rx1, y+ch], radius=16, outline=0, width=2)
+        mid = y + ch/2
+        text(d, (rx0+22, mid-6), dn, font("Bold", 34), anchor="ls")
+        text(d, (rx0+22, mid+36), md, font("Bold", 30), fill=0, anchor="ls")
+        ICONS[icn](d, rx0+160, int(mid), 0.85, 4)
+        text(d, (rx1-20, mid-4), f"{lo}°–{hi}°", font("Bold", 36), anchor="rs")
+        text(d, (rx1-20, mid+32), f"☂ {pop}%", font("Regular", 26), fill=70, anchor="rs")
+
+    # ===== 頁尾 =====
+    text(d, (M+10, 1048), data["footer_left"], font("Regular", 22), fill=100)
+    text(d, (W-M-10, 1048), data["footer_right"], font("Regular", 22), fill=100, anchor="ra")
+    return im
+
+# ---------------- 時鐘數字（給 Kobo）----------------
+def clock_layout(font_size, right_x, top_y, cell_h):
+    f = font("Bold", font_size)
+    dw = int(max(f.getlength(str(i)) for i in range(10))) + 2
+    cw = int(f.getlength(":")) + 4
+    tmp = ImageDraw.Draw(Image.new("L", (4, 4)))
+    bb = tmp.textbbox((0, 0), "0", font=f)
+    base_y = (cell_h - (bb[3]-bb[1]))/2 - bb[1]
+    total = dw*4 + cw
+    return {"font": font_size, "x": right_x - total, "y": top_y, "dw": dw, "cw": cw, "h": cell_h, "base_y": base_y}
+
+def clock_digits(c):
+    f = font("Bold", c["font"]); out = {}
+    for ch, name, w in [(str(i), str(i), c["dw"]) for i in range(10)] + [(":", "colon", c["cw"])]:
+        im = Image.new("L", (w, c["h"]), 255)
+        ImageDraw.Draw(im).text(((w - f.getlength(ch))/2, c["base_y"]), ch, font=f, fill=0)
+        out[name] = im
+    return out
