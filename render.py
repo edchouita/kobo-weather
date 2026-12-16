@@ -140,7 +140,7 @@ def render(data, clock):
         mx = (X(a)+X(b))/2
         for hh in (a, b):
             x, y = X(hh), Y(tmap[hh]); d.ellipse([x-8, y-8, x+8, y+8], fill=0)
-        pop = max(p for h, _, p in hours if a <= h <= b)
+        pop = max(p for h, _, p in hours if a <= h < b)
         ICONS[icn](d, int(mx), 848, 1.1, 5)
         text(d, (mx, 928), f"{round(tmap[a])}°/{round(tmap[b])}°", font("Bold", fs), anchor="ma")
         text(d, (mx, 982), f"☂{pop}%", font("Medium", 36), fill=40, anchor="ma")

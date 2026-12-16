@@ -6,6 +6,7 @@ import sys, os, json, datetime as dt, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 from render import render, clock_layout, clock_digits, W
 from build_data import build
+import cwa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 時鐘位置必須與 Kobo 的 config.sh 一致（CLOCK_X=1177 CLOCK_Y=20 DIGIT_W=44 COLON_W=27 DIGIT_H=96）
@@ -29,6 +30,32 @@ def fetch(cfg):
                        "weather_code": h["weather_code"]},
             "daily": j["daily"]}
 
+def load_cache():
+    """讀取上一次執行留下的氣象署逐時資料（放在 output 分支）"""
+    if "--cache" in sys.argv:
+        p = sys.argv[sys.argv.index("--cache") + 1]
+        return json.load(open(p)) if os.path.exists(p) else {}
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        return {}
+    try:
+        url = f"https://raw.githubusercontent.com/{repo}/output/cwa_cache.json"
+        with urllib.request.urlopen(url, timeout=20) as r:
+            return json.load(r)
+    except Exception:
+        return {}
+
+def load_cwa(cfg):
+    if "--cwa" in sys.argv:   # 本機測試：--cwa 3day.json week.json
+        i = sys.argv.index("--cwa")
+        conv = lambda p: {we["ElementName"]: we["Time"] for we in json.load(open(p))["records"]["Locations"][0]["Location"][0]["WeatherElement"]}
+        return {"3day": conv(sys.argv[i + 1]), "week": conv(sys.argv[i + 2])}
+    key = os.environ.get("CWA_API_KEY", "").strip()
+    c = cfg.get("cwa") or {}
+    if not key or not c.get("county") or not c.get("town"):
+        return None
+    return cwa.fetch(c["county"], c["town"], key)
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "out"
     os.makedirs(out, exist_ok=True)
@@ -38,7 +65,27 @@ def main():
     else:
         om = fetch(cfg)
     now = dt.datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
-    data = build(om, now, location=cfg["name"])
+    data = build(om, now, location=cfg["name"])   # 先全部用 Open-Meteo 建好
+
+    # 今日天氣卡與溫度曲線改用中央氣象署；失敗時保留 Open-Meteo
+    cache = load_cache()
+    new_cache = cache
+    try:
+        raw = load_cwa(cfg)
+        if raw is None:
+            print("未設定 CWA_API_KEY 或 config.json 的 cwa 欄位，今日天氣使用 Open-Meteo")
+            data["footer_left"] = "資料來源：Open-Meteo"
+        else:
+            target = now.date() + dt.timedelta(days=1 if now.hour >= 22 else 0)
+            H = om["hourly"]; t0 = dt.datetime.fromisoformat(H["start"])
+            om_by = {t0 + dt.timedelta(hours=i): (H["temperature_2m"][i], H["precipitation_probability"][i])
+                     for i in range(len(H["temperature_2m"]))}
+            new_cache = cwa.apply(data, raw, now, target, cache, om_by)
+            data["footer_left"] = "今日：交通部中央氣象署　・　一週：Open-Meteo"
+    except Exception as e:
+        print("中央氣象署資料取得失敗，改用 Open-Meteo：", type(e).__name__, str(e)[:200])
+        data["footer_left"] = "資料來源：Open-Meteo（氣象署資料暫時無法取得）"
+    json.dump(new_cache, open(os.path.join(out, "cwa_cache.json"), "w"), ensure_ascii=False)
     clk = clock_layout(**CLOCK)
     # 固定成 Kobo 端使用的數值，避免不同版本字型的寬度差異讓位置跑掉
     clk.update(x=1177, y=20, dw=44, cw=27, h=96)

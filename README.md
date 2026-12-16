@@ -4,6 +4,8 @@
 
 電子紙不發光、不刺眼，放在桌上或門口，一眼就能看到今天的天氣、溫度變化、降雨機率與一週預報。天氣資料由 GitHub 在雲端自動整理成圖片，**家裡不需要另外架設電腦、樹莓派或伺服器**，Kobo 只要連上 Wi-Fi 就能顯示。
 
+今日天氣採用**交通部中央氣象署**的鄉鎮預報，一週預報採用 **Open-Meteo**，兼顧在地準確度與完整的七日資訊。
+
 ## 畫面預覽
 
 下圖是雲端最新產生的畫面（每 30 分鐘自動更新）：
@@ -20,10 +22,23 @@
 
 每天 22:00 之後，今日天氣卡與溫度曲線會自動切換成**明天**的預報。
 
+## 天氣資料來源
+
+畫面分成兩個區塊，各自使用不同的資料來源：
+
+| 畫面區塊 | 資料來源 | 原因 |
+|---|---|---|
+| 今日天氣卡、溫度曲線、四個時段、紫外線指數 | **交通部中央氣象署**（鄉鎮天氣預報） | 以鄉鎮市區公所為預報點，使用官方天氣用語，最貼近在地 |
+| 右側一週預測 | **Open-Meteo** | 氣象署的一週預報在第 4 天之後沒有降雨機率，Open-Meteo 六天都有 |
+
+- 使用中央氣象署資料需要**免費申請授權碼**（見安裝步驟一）。沒有設定授權碼、或氣象署暫時無法連線時，今日天氣會**自動改用 Open-Meteo**，畫面不會中斷。頁尾會顯示當次實際使用的資料來源。
+- 氣象署的鄉鎮預報一天發布 4 次（約 05:30、11:30、17:30、23:30），預報內容大約每 6 小時更新一次。
+- 氣象署預報只包含尚未過去的時段。為了讓溫度曲線從早上 6 點起保持完整，程式會保留先前執行時取得的逐時資料（存在 `output` 分支的 `cwa_cache.json`），已經過去的時段沿用當時的預報值。
+
 ## 運作原理
 
 ```
-Open-Meteo 天氣資料
+中央氣象署（今日天氣）＋ Open-Meteo（一週預報）
         │  每 30 分鐘
         ▼
 GitHub Actions（雲端排程）── 整理資料、畫成電子紙圖片
@@ -48,6 +63,7 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | 家用 Wi-Fi | Kobo 要能連上網路 |
 | 電腦 | 用來複製檔案到 Kobo（Windows、Mac 都可以） |
 | GitHub 帳號 | 免費註冊即可，用來執行雲端排程 |
+| 中央氣象署開放資料會員 | 免費註冊，用來取得授權碼（建議申請；沒有時今日天氣改用 Open-Meteo） |
 
 整個安裝過程**不需要寫程式**，只需要下載、複製檔案和修改幾行設定。
 
@@ -65,17 +81,33 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
      "name": "臺北市大安區",
      "latitude": 25.0263,
      "longitude": 121.5434,
-     "timezone": "Asia/Taipei"
+     "timezone": "Asia/Taipei",
+     "cwa": {
+       "county": "臺北市",
+       "town": "大安區"
+     }
    }
    ```
 
    - `name`：畫面左上角顯示的地名。
-   - `latitude` / `longitude`：緯度與經度。可以在 Google 地圖上對地點按右鍵，第一行就是座標。
+   - `latitude` / `longitude`：緯度與經度，供 Open-Meteo 一週預報使用。可以在 Google 地圖上對地點按右鍵，第一行就是座標。
    - **建議填行政區中心的座標，不要填自己家的精確位置**，因為儲存庫是公開的。
+   - `cwa.county`：縣市名稱，請用正式全名，例如 `臺北市`、`新北市`、`桃園市`（「台」或「臺」都可以）。
+   - `cwa.town`：鄉鎮市區名稱，例如 `大安區`、`板橋區`、`竹北市`、`礁溪鄉`。
 
-3. 啟用自動排程：到儲存庫的 **Actions** 分頁。Fork 出來的儲存庫預設會停用排程，請按 **I understand my workflows, go ahead and enable them**。
-4. 手動執行第一次：在 Actions 分頁左側點 **render**，再按右側的 **Run workflow**。
-5. 等一到兩分鐘，執行結果出現綠色勾勾後，用瀏覽器打開下面網址（把 `你的帳號` 換成你的 GitHub 帳號名稱），看得到天氣畫面就成功了：
+3. 申請中央氣象署授權碼，並加入 GitHub Secrets（**每個使用者都要自己申請**）：
+   1. 到 [中央氣象署氣象資料開放平臺](https://opendata.cwa.gov.tw/) 免費註冊會員並登入。
+   2. 在會員頁面點「取得授權碼」，複製那一串文字。
+   3. 回到你的 GitHub 儲存庫，依序點 **Settings → Secrets and variables → Actions → New repository secret**。
+   4. **Name** 填 `CWA_API_KEY`（大小寫要完全一樣），**Secret** 貼上授權碼，按 **Add secret**。
+
+   > **授權碼請只放在 GitHub Secrets 裡**，不要寫進任何檔案或貼到公開的地方。儲存庫是公開的，寫進檔案任何人都看得到；放在 Secrets 裡只有自動排程讀得到，執行紀錄中也會自動遮蔽。
+   >
+   > 如果暫時不想申請，可以略過這一步，今日天氣會改用 Open-Meteo。
+
+4. 啟用自動排程：到儲存庫的 **Actions** 分頁。Fork 出來的儲存庫預設會停用排程，請按 **I understand my workflows, go ahead and enable them**。
+5. 手動執行第一次：在 Actions 分頁左側點 **render**，再按右側的 **Run workflow**。
+6. 等一到兩分鐘，執行結果出現綠色勾勾後，用瀏覽器打開下面網址（把 `你的帳號` 換成你的 GitHub 帳號名稱），看得到天氣畫面就成功了：
 
    ```
    https://raw.githubusercontent.com/你的帳號/kobo-weather/output/preview.png
@@ -156,8 +188,18 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | 欄位 | 說明 |
 |---|---|
 | `name` | 畫面顯示的地名 |
-| `latitude`、`longitude` | 地點座標 |
+| `latitude`、`longitude` | 地點座標（Open-Meteo 一週預報使用） |
 | `timezone` | 時區，台灣為 `Asia/Taipei` |
+| `cwa.county` | 中央氣象署的縣市名稱 |
+| `cwa.town` | 中央氣象署的鄉鎮市區名稱 |
+
+支援全台 22 個縣市（含澎湖、金門、連江）的所有鄉鎮市區。程式會依縣市自動選用氣象署對應的資料集，不需要自己查資料集代碼。
+
+### GitHub Secrets
+
+| 名稱 | 說明 |
+|---|---|
+| `CWA_API_KEY` | 中央氣象署授權碼。沒有設定時，今日天氣改用 Open-Meteo |
 
 警告門檻寫在 `render.py` 開頭：`RAIN_ALERT`（降雨機率，預設 50）與 `UV_ALERT`（紫外線指數，預設 6）。
 
@@ -189,6 +231,7 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | 主選單沒有「資訊顯示」 | 確認 NickelMenu 已安裝，且 `.adds/nm/dashboard` 檔案存在 |
 | 點了「資訊顯示」沒反應 | 它會先連 Wi-Fi，請確認 Kobo 在 Wi-Fi 範圍內，並確認 `bin` 資料夾內有 `fbink` 與 `libfbink.so.1` |
 | 畫面上下顛倒 | 把 `config.sh` 的 `ROTATION` 改成另一個值 |
+| 頁尾顯示「氣象署資料暫時無法取得」 | 確認 `CWA_API_KEY` 已加入 Secrets，且 `config.json` 的縣市與鄉鎮名稱正確。可以到 Actions 頁面點開最新一次執行，在「產生畫面」步驟看錯誤訊息 |
 | 畫面一直是測試畫面 | 確認 `SERVER_URL` 的帳號名稱正確，並用瀏覽器打開圖片網址確認雲端有產生圖片 |
 | 其他問題 | 查看 Kobo 上的 `.adds/dashboard/dashboard.log`（執行紀錄）與 `diag.log`（環境檢測結果） |
 
@@ -197,7 +240,8 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | 檔案 | 用途 |
 |---|---|
 | `main.py` | 雲端主程式：抓天氣資料、產生圖片 |
-| `build_data.py` | 把 Open-Meteo 資料整理成畫面需要的格式 |
+| `cwa.py` | 中央氣象署鄉鎮預報：今日天氣卡與溫度曲線 |
+| `build_data.py` | 把 Open-Meteo 資料整理成畫面需要的格式（一週預報，以及氣象署無法使用時的備援） |
 | `render.py` | 畫面版型、天氣圖示與警告門檻 |
 | `config.json` | 地點名稱與座標 |
 | `.github/workflows/render.yml` | GitHub Actions 自動排程設定 |
@@ -210,10 +254,12 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | `dashboard_cw.png`、`dashboard_ccw.png` | 給 Kobo 的圖片（兩種橫放方向） |
 | `preview.png` | 橫式預覽圖 |
 | `data.json` | 整理後的天氣資料 |
+| `cwa_cache.json` | 氣象署逐時資料的暫存，讓溫度曲線在預報更新後仍保持完整 |
 
 ## 資料來源與致謝
 
-- 天氣資料：Weather data by [Open-Meteo.com](https://open-meteo.com/)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權（非商業使用）
+- 今日天氣資料：資料來源為[交通部中央氣象署](https://www.cwa.gov.tw/)，依「[政府資料開放授權條款－第 1 版](https://data.gov.tw/license)」使用
+- 一週預報資料：Weather data by [Open-Meteo.com](https://open-meteo.com/)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權（免費服務限非商業使用）
 - [NickelMenu](https://github.com/pgaskin/NickelMenu)：Kobo 主選單擴充工具
 - [FBInk](https://github.com/NiLuJe/FBInk)：電子紙顯示工具（GPL-3.0，請自行向原作者下載）
 - 中文字型：[Noto Sans CJK](https://github.com/notofonts/noto-cjk)（SIL Open Font License）
@@ -222,4 +268,4 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 
 本專案的程式碼以 [MIT 授權](LICENSE) 釋出：可以自由使用、修改、散布（包括商業用途），只需保留原始的版權與授權聲明。本專案不提供任何保證。
 
-MIT 授權只涵蓋本專案自己的程式碼。天氣資料、NickelMenu、FBInk 與字型依各自的授權條款使用，請見上方「資料來源與致謝」。
+MIT 授權只涵蓋本專案自己的程式碼。天氣資料、NickelMenu、FBInk 與字型依各自的授權條款使用，請見上方「資料來源與致謝」。若要用於商業用途，請留意 Open-Meteo 的免費服務僅限非商業使用，需另行申請其付費方案；中央氣象署的開放資料則可在標示出處的前提下商業使用。
