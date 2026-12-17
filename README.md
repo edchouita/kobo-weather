@@ -119,26 +119,40 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 ### 步驟一：建立自己的雲端排程
 
 1. 登入 GitHub，打開本專案頁面，按右上角的 **Fork**，把專案複製到你自己的帳號。
-2. 在你 Fork 出來的儲存庫中，編輯 `config.json`，改成你想顯示的地點：
+2. 在你 Fork 出來的儲存庫中，編輯 `config.json`，設定要顯示的地點（可以一個或多個）：
 
    ```json
    {
-     "name": "臺北市大安區",
-     "latitude": 25.0263,
-     "longitude": 121.5434,
      "timezone": "Asia/Taipei",
-     "cwa": {
-       "county": "臺北市",
-       "town": "大安區"
-     }
+     "default": "daan",
+     "locations": [
+       {
+         "id": "daan",
+         "name": "臺北市大安區",
+         "latitude": 25.0263,
+         "longitude": 121.5434,
+         "cwa": { "county": "臺北市", "town": "大安區" }
+       },
+       {
+         "id": "miaoli",
+         "name": "苗栗縣苗栗市",
+         "latitude": 24.5602,
+         "longitude": 120.8214,
+         "cwa": { "county": "苗栗縣", "town": "苗栗市" }
+       }
+     ]
    }
    ```
 
+   - `default`：預設地點的代號。Kobo 平常顯示這個地點。
+   - `id`：地點代號，只能用英文小寫與數字，Kobo 的選單會用到。
    - `name`：畫面左上角顯示的地名。
-   - `latitude` / `longitude`：緯度與經度，供 Open-Meteo 一週預報使用。可以在 Google 地圖上對地點按右鍵，第一行就是座標。
+   - `latitude` / `longitude`：緯度與經度，供 Open-Meteo 一週預報與空氣品質使用。可以在 Google 地圖上對地點按右鍵，第一行就是座標。
    - **建議填行政區中心的座標，不要填自己家的精確位置**，因為儲存庫是公開的。
-   - `cwa.county`：縣市名稱，請用正式全名，例如 `臺北市`、`新北市`、`桃園市`（「台」或「臺」都可以）。
-   - `cwa.town`：鄉鎮市區名稱，例如 `大安區`、`板橋區`、`竹北市`、`礁溪鄉`。
+   - `cwa.county`：縣市名稱，請用正式全名，例如 `臺北市`、`苗栗縣`（「台」或「臺」都可以）。
+   - `cwa.town`：鄉鎮市區名稱，例如 `大安區`、`苗栗市`、`礁溪鄉`。
+
+   雲端每次會替每個地點各產生一組圖片：`dashboard_<代號>_cw.png`、`dashboard_<代號>_ccw.png`、`preview_<代號>.png`。
 
 3. 申請中央氣象署授權碼，並加入 GitHub Secrets（**每個使用者都要自己申請**）：
    1. 到 [中央氣象署氣象資料開放平臺](https://opendata.cwa.gov.tw/) 免費註冊會員並登入。
@@ -228,17 +242,33 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | **按住電源鍵約 3 秒再放開** | 結束顯示，Kobo 重新開機回到一般閱讀模式 |
 | 主選單 →「資訊顯示：環境檢測」 | 不切換畫面，只檢查網路、時鐘等環境，結果寫在 `diag.log` |
 
+## 多個地點
+
+可以在 `config.json` 設定多個地點，再到 Kobo 的 `.adds/nm/dashboard` 為每個地點加一個選單項目：
+
+```
+menu_item:main:台北:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh daan
+menu_item:main:苗栗:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh miaoli
+```
+
+- 第一行的 `台北`、`苗栗` 是選單上顯示的名稱，最後的 `daan`、`miaoli` 是 `config.json` 裡的地點代號。
+- 從選單選了非預設的地點後，會先顯示該地點的天氣；到了下一次排定的更新時間，會自動換回預設地點（Kobo `config.sh` 的 `DEFAULT_LOCATION`）。
+
 ## 設定說明
 
 ### 雲端設定（`config.json`）
 
 | 欄位 | 說明 |
 |---|---|
-| `name` | 畫面顯示的地名 |
-| `latitude`、`longitude` | 地點座標（Open-Meteo 一週預報使用） |
 | `timezone` | 時區，台灣為 `Asia/Taipei` |
-| `cwa.county` | 中央氣象署的縣市名稱 |
-| `cwa.town` | 中央氣象署的鄉鎮市區名稱 |
+| `default` | 預設地點的代號 |
+| `locations[].id` | 地點代號（英文小寫與數字） |
+| `locations[].name` | 畫面顯示的地名 |
+| `locations[].latitude`、`longitude` | 地點座標（Open-Meteo 一週預報與空氣品質使用） |
+| `locations[].cwa.county` | 中央氣象署的縣市名稱 |
+| `locations[].cwa.town` | 中央氣象署的鄉鎮市區名稱 |
 | `alerts.rain_pop` | 降雨機率達到多少（%）顯示「帶雨傘」，預設 50 |
 | `alerts.uv` | 紫外線指數達到多少顯示警告，預設 6 |
 | `alerts.aqi` | 空氣品質指標達到多少顯示「帶口罩」，預設 151 |
@@ -260,6 +290,7 @@ Kobo 下載新圖片並顯示，右上角時鐘由 Kobo 自己更新
 | 設定 | 預設值 | 說明 |
 |---|---|---|
 | `SERVER_URL` | — | 圖片來源，要換成你自己的 GitHub 帳號。留空則顯示測試畫面 |
+| `DEFAULT_LOCATION` | `daan` | 預設地點代號，要與 `config.json` 的 `default` 一致 |
 | `ROTATION` | `cw` | 橫放的方向。畫面上下顛倒時改成 `ccw` |
 | `FETCH_TIMES` | `06:05 10:05 14:05 18:05 22:05 23:05` | 每天幾點下載新圖片（要與雲端排程配合） |
 | `RETRY_MINUTES` | `60` | 整點時若圖片還沒更新，之後每 10 分鐘重試，最多重試多久（分鐘） |
