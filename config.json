@@ -14,6 +14,17 @@
       }
     },
     {
+      "id": "hsinchu",
+      "label": "新竹",
+      "name": "新竹市東區",
+      "latitude": 24.7958,
+      "longitude": 120.9933,
+      "cwa": {
+        "county": "新竹市",
+        "town": "東區"
+      }
+    },
+    {
       "id": "miaoli",
       "label": "苗栗",
       "name": "苗栗縣苗栗市",
@@ -44,6 +55,61 @@
       "cwa": {
         "county": "臺南市",
         "town": "白河區"
+      }
+    },
+    {
+      "id": "kaohsiung",
+      "label": "高雄",
+      "name": "高雄市苓雅區",
+      "latitude": 22.6219,
+      "longitude": 120.3122,
+      "cwa": {
+        "county": "高雄市",
+        "town": "苓雅區"
+      }
+    },
+    {
+      "id": "kenting",
+      "label": "墾丁",
+      "name": "屏東縣恆春鎮",
+      "latitude": 21.9446,
+      "longitude": 120.7956,
+      "cwa": {
+        "county": "屏東縣",
+        "town": "恆春鎮"
+      }
+    },
+    {
+      "id": "taitung",
+      "label": "台東",
+      "name": "臺東縣臺東市",
+      "latitude": 22.7583,
+      "longitude": 121.1444,
+      "cwa": {
+        "county": "臺東縣",
+        "town": "臺東市"
+      }
+    },
+    {
+      "id": "hualien",
+      "label": "花蓮",
+      "name": "花蓮縣花蓮市",
+      "latitude": 23.9872,
+      "longitude": 121.6015,
+      "cwa": {
+        "county": "花蓮縣",
+        "town": "花蓮市"
+      }
+    },
+    {
+      "id": "yilan",
+      "label": "宜蘭",
+      "name": "宜蘭縣宜蘭市",
+      "latitude": 24.757,
+      "longitude": 121.7533,
+      "cwa": {
+        "county": "宜蘭縣",
+        "town": "宜蘭市"
       }
     }
   ],

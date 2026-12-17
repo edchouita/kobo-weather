@@ -252,27 +252,46 @@ def render_menu(locs, default_id):
     text(d, (W/2, 40), "選擇地點", font("Bold", 64), anchor="ma")
     text(d, (W/2, 118), "點一下要看的地點；30 秒沒有點選會自動關閉", font("Regular", 30), fill=90, anchor="ma")
     buttons = []
-    n = len(locs); cols = 2; rows = (n + cols - 1) // cols
+    n = len(locs)
+    cols = 2 if n <= 4 else min(5, (n + 1) // 2)
+    rows = (n + cols - 1) // cols
     gx0, gx1, gy0, gy1, gap = 60, W - 60, 180, 800, 30
     bw = (gx1 - gx0 - gap * (cols - 1)) / cols
     bh = min(280, (gy1 - gy0 - gap * (rows - 1)) / rows)
+
+    def fit(s, weight, size, maxw):
+        while size > 18 and d.textlength(s, font=font(weight, size)) > maxw:
+            size -= 2
+        return font(weight, size)
+
     for i, loc in enumerate(locs):
         r_, c_ = divmod(i, cols)
         x0 = gx0 + c_ * (bw + gap); y0 = gy0 + r_ * (bh + gap)
         x1, y1 = x0 + bw, y0 + bh
+        is_def = loc["id"] == default_id
         d.rounded_rectangle([x0, y0, x1, y1], radius=28, outline=0, width=6)
         label = loc.get("label") or loc["name"]
-        text(d, ((x0 + x1) / 2, (y0 + y1) / 2 - 22), label, font("Bold", 96), anchor="mm")
-        sub = loc["name"] + ("（預設）" if loc["id"] == default_id else "")
-        text(d, ((x0 + x1) / 2, y1 - 42), sub, font("Regular", 30), fill=70, anchor="mm")
-        buttons.append((loc["id"], x0, y0, x1, y1))
+        cx = (x0 + x1) / 2
+        text(d, (cx, (y0 + y1) / 2 - (34 if is_def and bw < 500 else 22)), label,
+             fit(label, "Bold", 96, bw - 30), anchor="mm")
+        if bw >= 500:
+            sub = loc["name"] + ("（預設）" if is_def else "")
+            text(d, (cx, y1 - 42), sub, fit(sub, "Regular", 30, bw - 30), fill=70, anchor="mm")
+        else:
+            sf = fit(loc["name"], "Regular", 30, bw - 30)
+            if is_def:
+                text(d, (cx, y1 - 78), loc["name"], sf, fill=70, anchor="mm")
+                text(d, (cx, y1 - 38), "（預設）", font("Regular", 28), fill=70, anchor="mm")
+            else:
+                text(d, (cx, y1 - 42), loc["name"], sf, fill=70, anchor="mm")
+        buttons.append((loc["id"], round(x0), round(y0), round(x1), round(y1)))
     by0, by1 = 860, 1020
-    for (bid, label, x0, x1, filled) in (("_kobo", "回到 Kobo 閱讀", gx0, gx0 + bw, True),
-                                         ("_cancel", "取消", gx1 - bw, gx1, False)):
+    for (bid, label, x0, x1, filled) in (("_kobo", "回到 Kobo 閱讀", gx0, (W - gap) / 2, True),
+                                         ("_cancel", "取消", (W + gap) / 2, gx1, False)):
         if filled:
             d.rounded_rectangle([x0, by0, x1, by1], radius=28, fill=0)
         else:
             d.rounded_rectangle([x0, by0, x1, by1], radius=28, outline=0, width=6)
         text(d, ((x0 + x1) / 2, (by0 + by1) / 2), label, font("Bold", 56), fill=255 if filled else 0, anchor="mm")
-        buttons.append((bid, x0, by0, x1, by1))
+        buttons.append((bid, round(x0), by0, round(x1), by1))
     return im, buttons
