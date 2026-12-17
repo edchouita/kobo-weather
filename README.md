@@ -254,7 +254,7 @@ menu_item:main:苗栗:nickel_wifi:autoconnect
 ```
 
 - 第一行的 `台北`、`苗栗` 是選單上顯示的名稱，最後的 `daan`、`miaoli` 是 `config.json` 裡的地點代號。
-- 從選單選了非預設的地點後，會先顯示該地點的天氣；到了下一次整張刷新（預設約 10 分鐘後），會自動換回預設地點（Kobo `config.sh` 的 `DEFAULT_LOCATION`）。
+- 從選單選了非預設的地點後，會先顯示該地點的天氣；到了下一次整張刷新（預設約 1 小時後），會自動換回預設地點（Kobo `config.sh` 的 `DEFAULT_LOCATION`）。
 - 每個地點的圖片會分別存在 Kobo 上，換回預設地點時直接顯示，不需要重新下載，深夜也能正常切換。
 
 ## 設定說明
@@ -295,7 +295,7 @@ menu_item:main:苗栗:nickel_wifi:autoconnect
 | `ROTATION` | `cw` | 橫放的方向。畫面上下顛倒時改成 `ccw` |
 | `FETCH_TIMES` | `06:05 10:05 14:05 18:05 22:05 23:05` | 每天幾點下載新圖片（要與雲端排程配合） |
 | `RETRY_MINUTES` | `60` | 整點時若圖片還沒更新，之後每 10 分鐘重試，最多重試多久（分鐘） |
-| `FULL_REFRESH_INTERVAL` | `600` | 多久整張閃爍刷新一次，用來清除電子紙殘影（秒）；選了其他地點時，這時也會換回預設地點 |
+| `FULL_REFRESH_INTERVAL` | `3600` | 多久整張閃爍刷新一次，用來清除電子紙殘影（秒）；選了其他地點時，這時也會換回預設地點 |
 | `CLOCK_ENABLED` | `1` | 是否顯示時鐘 |
 | `TZ_VALUE` | `CST-8` | Kobo 時鐘的時區（台灣為 UTC+8） |
 | `LONG_PRESS_MS` | `2500` | 電源鍵按多久算「長按」（毫秒） |
