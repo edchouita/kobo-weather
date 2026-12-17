@@ -1,4 +1,8 @@
-"""Kobo 資訊顯示器：抓 Open-Meteo 天氣 → 畫圖 → 輸出給 Kobo 的 PNG
+"""Kobo 資訊顯示器：抓天氣資料 → 畫圖 → 輸出給 Kobo 的 PNG
+
+config.json 的 locations 裡每個地點各產生一組圖片：
+  dashboard_<代號>_cw.png、dashboard_<代號>_ccw.png、preview_<代號>.png、data_<代號>.json
+預設地點另外輸出 dashboard_cw.png、dashboard_ccw.png、preview.png、data.json（相容舊版 Kobo 設定與 README 預覽）
 
 用法：python main.py 輸出資料夾 [--input 本機JSON檔]
 """
@@ -31,8 +35,8 @@ def fetch(cfg):
                        "weather_code": h["weather_code"]},
             "daily": j["daily"]}
 
-def load_cache():
-    """讀取上一次執行留下的氣象署逐時資料（放在 output 分支）"""
+def load_cache(loc_id):
+    """讀取上一次執行留下的氣象署逐時資料（放在 output 分支，每個地點一份）"""
     if "--cache" in sys.argv:
         p = sys.argv[sys.argv.index("--cache") + 1]
         return json.load(open(p)) if os.path.exists(p) else {}
@@ -40,11 +44,19 @@ def load_cache():
     if not repo:
         return {}
     try:
-        url = f"https://raw.githubusercontent.com/{repo}/output/cwa_cache.json"
+        url = f"https://raw.githubusercontent.com/{repo}/output/cwa_cache_{loc_id}.json"
         with urllib.request.urlopen(url, timeout=20) as r:
             return json.load(r)
     except Exception:
         return {}
+
+def locations(cfg):
+    """回傳（預設地點代號, 地點清單）；每個地點都帶上共用的時區與警告門檻"""
+    if "locations" not in cfg:                     # 舊格式：只有一個地點
+        cfg = dict(cfg, id=cfg.get("id", "default"))
+        return cfg["id"], [cfg]
+    locs = [dict(loc, timezone=cfg["timezone"], alerts=cfg.get("alerts", {})) for loc in cfg["locations"]]
+    return cfg.get("default", locs[0]["id"]), locs
 
 def load_cwa(cfg):
     if "--cwa" in sys.argv:   # 本機測試：--cwa 3day.json week.json
@@ -106,24 +118,20 @@ def add_extras(cfg, data, now):
         alerts.append("☀ 紫外線" + uv_level(t["uv"]))
     t["tags"], t["alerts"], t["hazards"] = tags, alerts, hazards
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else "out"
-    os.makedirs(out, exist_ok=True)
-    cfg = json.load(open(os.path.join(HERE, "config.json"), encoding="utf-8"))
+def render_location(loc, now, out, is_default):
     if "--input" in sys.argv:
         om = json.load(open(sys.argv[sys.argv.index("--input") + 1]))
     else:
-        om = fetch(cfg)
-    now = dt.datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
-    data = build(om, now, location=cfg["name"])   # 先全部用 Open-Meteo 建好
+        om = fetch(loc)
+    data = build(om, now, location=loc["name"])   # 先全部用 Open-Meteo 建好
 
     # 今日天氣卡與溫度曲線改用中央氣象署；失敗時保留 Open-Meteo
-    cache = load_cache()
+    cache = load_cache(loc["id"])
     new_cache = cache
     try:
-        raw = load_cwa(cfg)
+        raw = load_cwa(loc)
         if raw is None:
-            print("未設定 CWA_API_KEY 或 config.json 的 cwa 欄位，今日天氣使用 Open-Meteo")
+            print("未設定 CWA_API_KEY 或 cwa 欄位，今日天氣使用 Open-Meteo")
             data["footer_left"] = "資料來源：Open-Meteo"
         else:
             target = target_date(now)
@@ -135,21 +143,41 @@ def main():
     except Exception as e:
         print("中央氣象署資料取得失敗，改用 Open-Meteo：", type(e).__name__, str(e)[:200])
         data["footer_left"] = "資料來源：Open-Meteo（氣象署資料暫時無法取得）"
-    json.dump(new_cache, open(os.path.join(out, "cwa_cache.json"), "w"), ensure_ascii=False)
-    add_extras(cfg, data, now)
+    add_extras(loc, data, now)
+
     clk = clock_layout(**CLOCK)
     # 固定成 Kobo 端使用的數值，避免不同版本字型的寬度差異讓位置跑掉
     clk.update(x=1177, y=20, dw=44, cw=27, h=96)
     im = render(data, clk)
-    im.rotate(-90, expand=True).save(os.path.join(out, "dashboard_cw.png"))
-    im.rotate(90, expand=True).save(os.path.join(out, "dashboard_ccw.png"))
     # 給人看的預覽（含產生當下的時間）
     pv = im.copy(); dg = clock_digits(clk); D, C = clk["dw"], clk["cw"]; hm = now.strftime("%H%M")
     for off, n in [(0, hm[0]), (D, hm[1]), (2*D, "colon"), (2*D+C, hm[2]), (3*D+C, hm[3])]:
         pv.paste(dg[n], (clk["x"] + off, clk["y"]))
-    pv.save(os.path.join(out, "preview.png"))
-    json.dump(data, open(os.path.join(out, "data.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print("rendered", now.isoformat(timespec="minutes"), "clock", {k: clk[k] for k in ("x", "y", "dw", "cw", "h")})
+
+    suffixes = ["_" + loc["id"]] + ([""] if is_default else [])
+    for sfx in suffixes:
+        im.rotate(-90, expand=True).save(os.path.join(out, f"dashboard{sfx}_cw.png"))
+        im.rotate(90, expand=True).save(os.path.join(out, f"dashboard{sfx}_ccw.png"))
+        pv.save(os.path.join(out, f"preview{sfx}.png"))
+        json.dump(data, open(os.path.join(out, f"data{sfx}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(new_cache, open(os.path.join(out, f"cwa_cache_{loc['id']}.json"), "w"), ensure_ascii=False)
+    print("rendered", loc["id"], loc["name"], now.isoformat(timespec="minutes"))
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "out"
+    os.makedirs(out, exist_ok=True)
+    cfg = json.load(open(os.path.join(HERE, "config.json"), encoding="utf-8"))
+    default, locs = locations(cfg)
+    now = dt.datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
+    failed = []
+    for loc in locs:
+        try:
+            render_location(loc, now, out, loc["id"] == default)
+        except Exception as e:                       # 一個地點失敗，不影響其他地點
+            print(f"地點 {loc['id']} 產生失敗：", type(e).__name__, str(e)[:200])
+            failed.append(loc["id"])
+    if default in failed:
+        sys.exit(1)                                  # 預設地點失敗時讓排程標示為失敗，方便發現
 
 if __name__ == "__main__":
     main()
