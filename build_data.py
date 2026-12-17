@@ -11,10 +11,10 @@ def icon_for(code, pop):
     ic = wmo(code)[1]
     return "cloud" if ic == "rain" and pop < 30 else ic   # 降雨機率低時不畫雨滴
 
-# Kobo 下載新圖的時間（要與 Kobo 的 config.sh FETCH_HOURS 一致）
-KOBO_HOURS = [6, 10, 14, 18, 22]
-# 這個時間之後產生的圖改顯示「明天」：21:55 那次製圖要給 Kobo 從 22:00 顯示到隔天早上
-TOMORROW_AFTER = dt.time(21, 30)
+# Kobo 下載新圖的時間（要與 Kobo 的 config.sh FETCH_TIMES 一致）
+KOBO_TIMES = [dt.time(6, 5), dt.time(10, 5), dt.time(14, 5), dt.time(18, 5), dt.time(22, 5), dt.time(23, 5)]
+# 這個時間之後產生的圖改顯示「明天」：22:55 那次製圖給 Kobo 從 23:05 顯示到隔天早上
+TOMORROW_AFTER = dt.time(22, 30)
 
 def target_date(now):
     return now.date() + dt.timedelta(days=1 if now.time() >= TOMORROW_AFTER else 0)
@@ -22,8 +22,8 @@ def target_date(now):
 def next_kobo_time(now):
     """下一次 Kobo 會來下載新圖的時間（給頁尾顯示）"""
     for d in (0, 1):
-        for h in KOBO_HOURS:
-            t = dt.datetime.combine(now.date() + dt.timedelta(days=d), dt.time(h))
+        for k in KOBO_TIMES:
+            t = dt.datetime.combine(now.date() + dt.timedelta(days=d), k)
             if t > now + dt.timedelta(minutes=10):
                 return t
     return now
