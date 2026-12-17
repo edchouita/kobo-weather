@@ -5,7 +5,7 @@
 import sys, os, json, datetime as dt, urllib.request, urllib.parse
 from zoneinfo import ZoneInfo
 from render import render, clock_layout, clock_digits, W
-from build_data import build
+from build_data import build, target_date
 import cwa, extras
 from render import uv_level
 
@@ -60,7 +60,7 @@ def load_cwa(cfg):
 def add_extras(cfg, data, now):
     """今日天氣卡：節氣、國定假日標籤，以及依優先順序排列的警告標籤"""
     t = data["today"]
-    target = now.date() + dt.timedelta(days=1 if now.hour >= 22 else 0)
+    target = target_date(now)
     a = {"rain_pop": 50, "uv": 6, "aqi": 151, "cwa_hazards": ["颱風", "豪雨"]}
     a.update(cfg.get("alerts", {}))
     tags, alerts, hazards = [], [], []
@@ -126,7 +126,7 @@ def main():
             print("未設定 CWA_API_KEY 或 config.json 的 cwa 欄位，今日天氣使用 Open-Meteo")
             data["footer_left"] = "資料來源：Open-Meteo"
         else:
-            target = now.date() + dt.timedelta(days=1 if now.hour >= 22 else 0)
+            target = target_date(now)
             H = om["hourly"]; t0 = dt.datetime.fromisoformat(H["start"])
             om_by = {t0 + dt.timedelta(hours=i): (H["temperature_2m"][i], H["precipitation_probability"][i])
                      for i in range(len(H["temperature_2m"]))}

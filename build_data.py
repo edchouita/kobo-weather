@@ -11,11 +11,28 @@ def icon_for(code, pop):
     ic = wmo(code)[1]
     return "cloud" if ic == "rain" and pop < 30 else ic   # 降雨機率低時不畫雨滴
 
+# Kobo 下載新圖的時間（要與 Kobo 的 config.sh FETCH_HOURS 一致）
+KOBO_HOURS = [6, 10, 14, 18, 22]
+# 這個時間之後產生的圖改顯示「明天」：21:55 那次製圖要給 Kobo 從 22:00 顯示到隔天早上
+TOMORROW_AFTER = dt.time(21, 30)
+
+def target_date(now):
+    return now.date() + dt.timedelta(days=1 if now.time() >= TOMORROW_AFTER else 0)
+
+def next_kobo_time(now):
+    """下一次 Kobo 會來下載新圖的時間（給頁尾顯示）"""
+    for d in (0, 1):
+        for h in KOBO_HOURS:
+            t = dt.datetime.combine(now.date() + dt.timedelta(days=d), dt.time(h))
+            if t > now + dt.timedelta(minutes=10):
+                return t
+    return now
+
 def build(om, now, location="臺北市大安區"):
     H = om["hourly"]; t0 = dt.datetime.fromisoformat(H["start"])
     hrs = [(t0 + dt.timedelta(hours=i), H["temperature_2m"][i], H["precipitation_probability"][i], H["weather_code"][i]) for i in range(len(H["temperature_2m"]))]
     Dd = om["daily"]; days = [dt.date.fromisoformat(x) for x in Dd["time"]]
-    target = now.date() + dt.timedelta(days=1 if now.hour >= 22 else 0)
+    target = target_date(now)
     di = days.index(target)
     label = "今天" if target == now.date() else "明天"
     code = Dd["weather_code"][di]
@@ -40,7 +57,7 @@ def build(om, now, location="臺北市大安區"):
         d = days[i]
         week.append((f"週{WEEK[d.weekday()]}", f"{d.month}/{d.day}", icon_for(Dd["weather_code"][i], Dd["precipitation_probability_max"][i]),
                      round(Dd["temperature_2m_min"][i]), round(Dd["temperature_2m_max"][i]), Dd["precipitation_probability_max"][i]))
-    nxt = (now + dt.timedelta(minutes=30)).strftime("%H:%M")
+    nxt = next_kobo_time(now).strftime("%H:%M")
     return {"location": location, "date": f"{now.month}/{now.day} 週{WEEK[now.weekday()]}",
             "today": today, "hourly": hourly, "segments": segs, "week": week,
             "footer_left": "資料來源：Open-Meteo", "footer_right": f"更新 {now:%H:%M}　・　下次 {nxt}"}
