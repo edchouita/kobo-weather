@@ -187,6 +187,15 @@ def main():
         except Exception as e:                       # 一個地點失敗，不影響其他地點
             print(f"地點 {loc['id']} 產生失敗：", type(e).__name__, str(e)[:200])
             failed.append(loc["id"])
+    # 地點選單（給 Kobo 輕按電源鍵時顯示）
+    from render import render_menu
+    menu, buttons = render_menu(locs, default)
+    menu.rotate(-90, expand=True).save(os.path.join(out, "menu_cw.png"))
+    menu.rotate(90, expand=True).save(os.path.join(out, "menu_ccw.png"))
+    menu.save(os.path.join(out, "menu_preview.png"))
+    with open(os.path.join(out, "menu.txt"), "w") as f:
+        for b in buttons:
+            f.write("%s %d %d %d %d\n" % (b[0], b[1], b[2], b[3], b[4]))
     if default in failed:
         sys.exit(1)                                  # 預設地點失敗時讓排程標示為失敗，方便發現
 

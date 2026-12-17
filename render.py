@@ -243,3 +243,36 @@ def clock_digits(c):
         ImageDraw.Draw(im).text(((w - f.getlength(ch))/2, c["base_y"]), ch, font=f, fill=0)
         out[name] = im
     return out
+
+
+# ---------------- 地點選單（Kobo 輕按電源鍵時顯示） ----------------
+def render_menu(locs, default_id):
+    """回傳（橫式選單圖, 按鈕清單）；按鈕清單每行：代號 x0 y0 x1 y1（橫式畫面座標）"""
+    im = Image.new("L", (W, H), 255); d = ImageDraw.Draw(im)
+    text(d, (W/2, 40), "選擇地點", font("Bold", 64), anchor="ma")
+    text(d, (W/2, 118), "點一下要看的地點；30 秒沒有點選會自動關閉", font("Regular", 30), fill=90, anchor="ma")
+    buttons = []
+    n = len(locs); cols = 2; rows = (n + cols - 1) // cols
+    gx0, gx1, gy0, gy1, gap = 60, W - 60, 180, 800, 30
+    bw = (gx1 - gx0 - gap * (cols - 1)) / cols
+    bh = min(280, (gy1 - gy0 - gap * (rows - 1)) / rows)
+    for i, loc in enumerate(locs):
+        r_, c_ = divmod(i, cols)
+        x0 = gx0 + c_ * (bw + gap); y0 = gy0 + r_ * (bh + gap)
+        x1, y1 = x0 + bw, y0 + bh
+        d.rounded_rectangle([x0, y0, x1, y1], radius=28, outline=0, width=6)
+        label = loc.get("label") or loc["name"]
+        text(d, ((x0 + x1) / 2, (y0 + y1) / 2 - 22), label, font("Bold", 96), anchor="mm")
+        sub = loc["name"] + ("（預設）" if loc["id"] == default_id else "")
+        text(d, ((x0 + x1) / 2, y1 - 42), sub, font("Regular", 30), fill=70, anchor="mm")
+        buttons.append((loc["id"], x0, y0, x1, y1))
+    by0, by1 = 860, 1020
+    for (bid, label, x0, x1, filled) in (("_kobo", "回到 Kobo 閱讀", gx0, gx0 + bw, True),
+                                         ("_cancel", "取消", gx1 - bw, gx1, False)):
+        if filled:
+            d.rounded_rectangle([x0, by0, x1, by1], radius=28, fill=0)
+        else:
+            d.rounded_rectangle([x0, by0, x1, by1], radius=28, outline=0, width=6)
+        text(d, ((x0 + x1) / 2, (by0 + by1) / 2), label, font("Bold", 56), fill=255 if filled else 0, anchor="mm")
+        buttons.append((bid, x0, by0, x1, by1))
+    return im, buttons

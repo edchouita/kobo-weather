@@ -4,6 +4,7 @@
   "locations": [
     {
       "id": "daan",
+      "label": "台北",
       "name": "臺北市大安區",
       "latitude": 25.0263,
       "longitude": 121.5434,
@@ -14,6 +15,7 @@
     },
     {
       "id": "miaoli",
+      "label": "苗栗",
       "name": "苗栗縣苗栗市",
       "latitude": 24.5602,
       "longitude": 120.8214,
@@ -24,6 +26,7 @@
     },
     {
       "id": "taichung",
+      "label": "台中",
       "name": "臺中市西區",
       "latitude": 24.1414,
       "longitude": 120.6716,
@@ -34,6 +37,7 @@
     },
     {
       "id": "baihe",
+      "label": "白河",
       "name": "臺南市白河區",
       "latitude": 23.3511,
       "longitude": 120.4156,
