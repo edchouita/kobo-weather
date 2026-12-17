@@ -17,6 +17,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # 時鐘位置必須與 Kobo 的 config.sh 一致（CLOCK_X=1177 CLOCK_Y=20 DIGIT_W=44 COLON_W=27 DIGIT_H=96）
 CLOCK = dict(font_size=72, right_x=W - 50, top_y=20, cell_h=96)
 
+def retry(fn, tries=3, wait=5):
+    """網路偶爾逾時：最多試 3 次，每次間隔 5 秒"""
+    import time
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print(f"連線失敗，{wait} 秒後重試（{type(e).__name__}）")
+            time.sleep(wait)
+
 def fetch(cfg):
     q = {
         "latitude": cfg["latitude"], "longitude": cfg["longitude"], "timezone": cfg["timezone"],
@@ -26,8 +38,7 @@ def fetch(cfg):
                  "apparent_temperature_min,precipitation_probability_max,uv_index_max",
     }
     url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(q)
-    with urllib.request.urlopen(url, timeout=30) as r:
-        j = json.load(r)
+    j = retry(lambda: json.load(urllib.request.urlopen(url, timeout=30)))
     h = j["hourly"]
     return {"utc_offset_seconds": j["utc_offset_seconds"],
             "hourly": {"start": h["time"][0], "temperature_2m": h["temperature_2m"],
@@ -67,7 +78,7 @@ def load_cwa(cfg):
     c = cfg.get("cwa") or {}
     if not key or not c.get("county") or not c.get("town"):
         return None
-    return cwa.fetch(c["county"], c["town"], key)
+    return retry(lambda: cwa.fetch(c["county"], c["town"], key))
 
 def add_extras(cfg, data, now):
     """今日天氣卡：節氣、國定假日標籤，以及依優先順序排列的警告標籤"""

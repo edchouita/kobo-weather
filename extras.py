@@ -6,9 +6,16 @@ import csv, io, json, math, datetime as dt, urllib.request, urllib.parse
 
 UA = {"User-Agent": "kobo-weather"}
 
-def _get(url, timeout=30):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
-        return r.read()
+def _get(url, timeout=30, tries=3):
+    import time
+    for i in range(tries):           # 網路偶爾逾時：最多試 3 次
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                return r.read()
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(5)
 
 
 # ---------------- 二十四節氣（用天文計算，不需要外部資料） ----------------
