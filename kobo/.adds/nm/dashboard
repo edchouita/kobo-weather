@@ -1,7 +1,25 @@
 # Kobo 資訊顯示器
-# 「資訊顯示」：先自動連 Wi-Fi，成功後啟動顯示程式
-menu_item:main:資訊顯示:nickel_wifi:autoconnect
-  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh
+# 每個地點一個選單項目：先自動連 Wi-Fi，成功後顯示該地點的天氣
+menu_item:main:台北:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh daan
+menu_item:main:新竹:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh hsinchu
+menu_item:main:苗栗:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh miaoli
+menu_item:main:台中:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh taichung
+menu_item:main:白河:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh baihe
+menu_item:main:高雄:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh kaohsiung
+menu_item:main:墾丁:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh kenting
+menu_item:main:台東:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh taitung
+menu_item:main:花蓮:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh hualien
+menu_item:main:宜蘭:nickel_wifi:autoconnect
+  chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/start.sh yilan
 # 「資訊顯示：環境檢測」：連 Wi-Fi 後收集環境資訊到 diag.log，不會切換畫面
 menu_item:main:資訊顯示：環境檢測:nickel_wifi:autoconnect
   chain_success:cmd_spawn:quiet:/bin/sh /mnt/onboard/.adds/dashboard/diag.sh
